@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meena test page</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:24px auto;padding:0 16px}select,input,button{font:inherit;padding:8px}#log p{margin:8px 0;white-space:pre-wrap}#talk{width:100%;padding:24px;margin:12px 0;touch-action:none;user-select:none}#talk.on{background:#c33;color:#fff}#help{border:2px solid #c33;padding:12px}small{color:#555}</style>
+<h1>Meena test page</h1>
+<p><select id="lang" aria-label="Language"><option value="en">English<option value="hi">हिन्दी<option value="ta">தமிழ்<option value="te">తెలుగు<option value="kn">ಕನ್ನಡ<option value="ml">മലയാളം</select>
+<select id="mode" aria-label="Mode"><option value="reflect">I drank today<option value="help">I need help now</select>
+<button id="start">Start</button></p>
+<p><label>His name <input id="name" value="Selvam" size="10"></label> <label>Wife <input id="wife" value="Kavitha" size="10"></label></p>
+<div id="log" aria-live="polite"></div>
+<div id="help" hidden><b>Please talk to a person now</b><br><a href="tel:14416">Tele MANAS 14416</a><br><a href="tel:112">Emergency 112</a></div>
+<button id="talk" disabled>Hold to talk</button>
+<form id="form"><input id="text" aria-label="Type instead" placeholder="or type here" disabled> <button id="send" disabled>Send</button></form>
+<small id="info">Press Start. The microphone is used only while you hold the button.</small>
+<script type="module">
+const $=id=>document.getElementById(id),player=new Audio()
+let history=[],settings,stream,meter,rec,run=0
+const line=(who,text)=>{const p=document.createElement("p");p.textContent=who+": "+text;$("log").append(p)}
+const enable=on=>{for(const id of["talk","text","send"])$(id).disabled=!on;if(!stream)$("talk").disabled=true}
+async function turn(extra){
+  const mine=run;enable(false);$("info").textContent="Meena is thinking..."
+  let r;const t=performance.now()
+  try{const res=await fetch("/turn",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...settings,history,...extra})});r=await res.json();if(!res.ok)throw Error(r.error)}
+  catch(e){if(mine===run){$("info").textContent="Error: "+e.message;enable(true)}return}
+  if(mine!==run)return
+  if(r.heard){line("You",r.heard);history.push({role:"user",text:r.heard})}
+  line("Meena",r.reply);if(!r.unheard)history.push({role:"meena",text:r.reply})
+  if(r.audio){player.src="data:"+r.audioType+";base64,"+r.audio;player.play().catch(()=>{})}
+  $("info").textContent=`${r.state}${r.reason?" ("+r.reason+")":""}${r.fallback?" (fixed line)":""}. ${Math.round(performance.now()-t)} ms. ${JSON.stringify(r.ms)}`
+  $("help").hidden=r.state!=="help";enable(r.state==="continue")
+}
+$("start").onclick=async()=>{
+  run++;history=[];$("log").textContent="";$("help").hidden=true;player.pause()
+  settings={lang:$("lang").value,mode:$("mode").value,name:$("name").value,wife:$("wife").value}
+  if(!stream)try{stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.enabled=false);const c=new AudioContext();meter=c.createAnalyser();c.createMediaStreamSource(stream).connect(meter)}catch{line("Page","No microphone. You can still type.")}
+  turn({})
+}
+const down=()=>{if(rec||$("talk").disabled)return;player.pause();stream.getTracks().forEach(t=>t.enabled=true)
+  const chunks=[],type=["audio/webm;codecs=opus","audio/mp4"].find(t=>MediaRecorder.isTypeSupported(t)),began=performance.now()
+  let peak=0;const wave=new Float32Array(meter.fftSize),level=setInterval(()=>{meter.getFloatTimeDomainData(wave);for(const v of wave)peak=Math.max(peak,Math.abs(v))},30)
+  const r=rec=new MediaRecorder(stream,{mimeType:type,audioBitsPerSecond:32000});r.ondataavailable=e=>chunks.push(e.data)
+  const limit=setTimeout(up,28000);$("talk").classList.add("on");$("talk").textContent="Listening. Let go to send"
+  r.onstop=()=>{clearTimeout(limit);clearInterval(level);stream.getTracks().forEach(t=>t.enabled=false);rec=null;$("talk").classList.remove("on");$("talk").textContent="Hold to talk"
+    if(performance.now()-began<400){$("info").textContent="Hold the button while you speak.";return}
+    if(peak<.01){$("info").textContent="The microphone picked up no sound. Please try again.";return}
+    const f=new FileReader();f.onload=()=>turn({audio:f.result.split(",")[1],audioType:type.split(";")[0]});f.readAsDataURL(new Blob(chunks,{type:type.split(";")[0]}))}
+  r.start()}
+const up=()=>{if(rec?.state==="recording")rec.stop()}
+$("talk").onpointerdown=e=>{$("talk").setPointerCapture(e.pointerId);down()};$("talk").onpointerup=$("talk").onpointercancel=up
+$("talk").onkeydown=e=>{if(e.key===" "){e.preventDefault();if(!e.repeat)down()}};$("talk").onkeyup=e=>{if(e.key===" ")up()}
+$("talk").oncontextmenu=e=>e.preventDefault()
+$("form").onsubmit=e=>{e.preventDefault();const v=$("text").value.trim();if(v){$("text").value="";player.pause();turn({text:v})}}
+</script></html>
