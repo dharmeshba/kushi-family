@@ -3,6 +3,7 @@ import { BadRequest, MAX_BODY, turn } from "../../../../../agent/meena.mjs";
 import { sql } from "@/lib/db";
 import { atRisk, record, stateFor } from "@/lib/family";
 import { lang, name, phone, picks, push, read } from "@/lib/input";
+import { textInvite } from "@/lib/sms";
 import { fail, hash, limited, memberFor, signOut, token, type Member } from "@/lib/session";
 
 type Handler = (m: Member, req: Request) => Promise<Response | void>;
@@ -47,7 +48,7 @@ const both: Record<string, Handler> = {
 };
 
 const his: Record<string, Handler> = {
-  /** Makes her link. A new link replaces the last one. */
+  /** Makes her link and texts it to her. A new link replaces the last one. */
   async invite(m, req) {
     if (limited(`invite:${m.family_id}`, 10)) return fail(429, "slow");
     const b = await read(req, z.object({ name, phone }));
@@ -60,7 +61,8 @@ const his: Record<string, Handler> = {
       await tx`delete from invites where family_id = ${m.family_id}`;
       await tx`insert into invites (code_hash, family_id, expires_at) values (${hash(code)}, ${m.family_id}, now() + interval '7 days')`;
     });
-    return Response.json({ path: `/join/${code}` });
+    const path = `/join/${code}`;
+    return Response.json({ path, texted: await textInvite(b.phone, path, m) });
   },
   async begin(m) {
     await sql`update families set started_on = (now() at time zone 'Asia/Kolkata')::date where id = ${m.family_id} and started_on is null`;

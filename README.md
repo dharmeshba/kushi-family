@@ -17,7 +17,9 @@ The app works from his first screen to a shared board on two phones. It can be i
 
 The app runs on Render, with its data in Neon Postgres.
 
-Not finished: he shares the invite link himself because SMS is not connected, the ₹100 and ₹99 payments are in test mode, and prices are estimates. The first clickable prototypes are still in `public/prototype/`.
+Invites go out as an SMS through Twilio, with a small daily limit. Past it, he shares the link himself.
+
+Not finished: the ₹100 and ₹99 payments are in test mode, and prices are estimates. The first clickable prototypes are still in `public/prototype/`.
 
 ## Sarvam products used
 
@@ -44,6 +46,8 @@ node --test src/lib/game.test.ts  # the rules of the board and the jars
 ```
 
 For alerts, also set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (make a pair with `npx web-push generate-vapid-keys`) and `VAPID_SUBJECT`, a web address or `mailto:` link.
+
+For SMS invites, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `RENDER_EXTERNAL_URL`, the site's own address, which Render sets itself.
 
 ## Safety
 

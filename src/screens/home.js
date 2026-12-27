@@ -162,9 +162,9 @@ function noteUI(k){$("#rec").innerHTML=MIC+"<span></span>";$("#rec span").textCo
 holdToTalk($("#rec"),{start(){hush();noteUI("listening")},empty(){noteUI()},blocked(){noteUI();toast(t("mic_blocked"))},async done(blob){noteUI("thinking");try{await api("wife/note/"+sender(),undefined,{method:"PUT",headers:{"content-type":blob.type},body:blob});S.redo=false;take(await api("wife/state"));toast(t("f_note_done"))}catch{toast(t("error"))}noteUI()}});
 $("#recok").onclick=()=>go(S.seen?"home":"map");
 
-// The invite. Until SMS is set up, he shares the link himself
-async function send(){const b=$("#send"),name=$("#wname").value.trim(),phone=$("#wtel").value;b.disabled=true;try{const {path}=await api("husband/invite",{name,phone});take(await api("husband/state"));const text=t("invite_text",{link:location.origin+path});
-  if(navigator.share)await navigator.share({text}).catch(()=>{});else open("https://wa.me/91"+Q.phone+"?text="+encodeURIComponent(text),"_blank","noopener");toast(t("f_sent",{name}));go(next())}catch(e){if(e.status===409){take(await api("husband/state"));go(next())}else toast(t("error"))}finally{check()}}
+// The invite. When the server could not text her, he shares the link himself
+async function send(){const b=$("#send"),name=$("#wname").value.trim(),phone=$("#wtel").value;b.disabled=true;try{const {path,texted}=await api("husband/invite",{name,phone});take(await api("husband/state"));const text=t("invite_text",{link:location.origin+path});
+  if(texted);else if(navigator.share)await navigator.share({text}).catch(()=>{});else open("https://wa.me/91"+Q.phone+"?text="+encodeURIComponent(text),"_blank","noopener");toast(t("f_sent",{name}));go(next())}catch(e){if(e.status===409){take(await api("husband/state"));go(next())}else toast(t("error"))}finally{check()}}
 function check(){$("#send").disabled=!$("#wname").value.trim()||!/^[6-9]\d{9}$/.test($("#wtel").value.replace(/\D/g,"").replace(/^(91|0)(?=\d{10}$)/,""))}
 $("#wname").oninput=$("#wtel").oninput=check;$("#send").onclick=send;$("#nosend").onclick=()=>go(next(true));
 /** The first step still open. */
