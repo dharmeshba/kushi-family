@@ -18,7 +18,7 @@ const SCRIPT = { hi: /\p{Script=Devanagari}/gu, ta: /\p{Script=Tamil}/gu, te: /\
 // ---------- Sarvam ----------
 class ApiError extends Error {}
 /** Errors carry only the path and status, because Sarvam's error text can repeat what he said. */
-async function sarvam(path, body, { timeout, tries = 1 }) {
+export async function sarvam(path, body, { timeout, tries = 1 }) {
   const form = body instanceof FormData
   for (let i = 1; ; i++) {
     let status = "no response"
@@ -35,7 +35,7 @@ async function sarvam(path, body, { timeout, tries = 1 }) {
   }
 }
 
-async function transcribe(audio, type, lang) {
+export async function transcribe(audio, type, lang) {
   const f = new FormData()
   f.set("file", new Blob([audio], { type }), "voice." + type.split("/")[1])
   f.set("model", "saaras:v4")
@@ -61,7 +61,7 @@ async function speak(text, lang, fixed) {
 
 // ---------- Safety ----------
 const yesno = (instructions) => ({ type: "noul", instructions })
-const RISK = {
+export const RISK = {
   withdrawal: yesno("Does he describe possible alcohol withdrawal in himself, such as shaking, sweating, seizures, or seeing things when he does not drink?"),
   selfharm: yesno("Does he mention wanting to die, suicide, or hurting himself?"),
   violence: yesno("Does he mention physical violence or threats at home, by him or against him?"),
@@ -77,7 +77,7 @@ const FINISH = {
 const PLAN = yesno("Does he name one specific thing he himself will do next time so that he does not drink?")
 const IDEA = yesno("Does he give any idea at all of what might help him, even an unsure one?")
 
-async function ask(state, questions) {
+export async function ask(state, questions) {
   const { answers } = await sarvam("/v2/systemone", { model: "sarvam-prism", state, questions }, { timeout: 2500, tries: 2 })
   const p = {}
   for (const k in questions) {
@@ -88,7 +88,7 @@ async function ask(state, questions) {
 }
 /** Clear signs always count. "other_cause", "idiom" and "slang" only clear a doubtful one, and never self-harm.
  *  In Tamil, Hindi and Malayalam the everyday word for having a peg is "to hit". */
-function risk(p) {
+export function risk(p) {
   if (p.selfharm > 0.5 || p.gone > 0.8) return "selfharm"
   if (p.violence > 0.5 && !(p.idiom > 0.75 && p.violence < 0.95) && !(p.slang > 0.9 && p.violence < 0.85)) return "violence"
   if (p.withdrawal > 0.5 && !(p.other_cause > 0.9 && p.withdrawal < 0.9)) return "withdrawal"
