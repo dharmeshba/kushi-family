@@ -9,7 +9,7 @@ const file = (l) => new URL(`../src/i18n/${l}.json`, import.meta.url);
 const en = JSON.parse(readFileSync(file("en"), "utf8"));
 // Clearer English for lines the translator misreads, such as "Play" read as playing a game
 const CLEARER = {
-  f_mine: "I choose these", f_both: "both of you chose it", f_yours: "you chose it", f_hers: "{name} chose it", f_win: "{n} days or more without drinking", f_lose: "Fewer than {n} days without drinking",
+  f_mine: "I choose these", f_solo: "I will use it by myself", f_goals_solo: "You can choose up to 5.", f_both: "both of you chose it", f_yours: "you chose it", f_hers: "{name} chose it", f_win: "{n} days or more without drinking", f_lose: "Fewer than {n} days without drinking",
   f_filling: "{a} out of {b}", f_all: "The whole family moved forward", f_all_money: "The whole family moved forward. {amount} goes in the jar.", f_yellow: "You talked about it. Your family walked forward with you.", f_red: "You moved one step forward. Your family is waiting for you.",
   f_put: "Keep {amount} as a promise for your first week", h_hard: "It is still difficult", h_five: "Help me for the next 5 minutes", h_serious: "Talk to a trained counsellor", h_call_b: "Calls her phone", f_no_back: "No one goes backwards.",
   f_note_child: "Add your child's voice too", f_rest: "Kept for later: {goals}",

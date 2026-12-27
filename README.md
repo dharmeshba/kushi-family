@@ -9,10 +9,13 @@ Built for the Sarvam Year-End Hackathon, December 2026.
 The app works from his first screen to a shared board on two phones. It can be installed on an Android home screen.
 
 - He sets up the family by tapping or speaking, then sees what his drinking money could become.
-- His wife joins with a one-time link. Each picks up to five goals, and the app turns them into shared jars.
+- He can use everything on his own, and invite his wife later from settings.
+- If he invites her, she joins with a one-time link. Each picks up to five goals, and the app turns them into shared jars.
 - Each day he says whether he drank. A dry day is green. A day he talks over with Meena is yellow. Otherwise it is red, and the family waits for him.
 - "I need help" opens a five-minute distraction, the family's voice notes, Meena, a call to his wife, or a counsellor.
 - His wife sees the days and the jars. She never sees what he tells Meena, his health answer or the payment.
+
+The app runs on Render, with its data in Neon Postgres.
 
 Not finished: he shares the invite link himself because SMS is not connected, the ₹100 and ₹99 payments are in test mode, and prices are estimates. The first clickable prototypes are still in `public/prototype/`.
 

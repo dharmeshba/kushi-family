@@ -17,6 +17,8 @@ let Q=null,V=null,here="",busy=false,stopFeed=null,mine=[],people=[],invite=null
 const [,first,second]=location.pathname.split("/"),code=first==="join"?second:null,role=code||second==="wife"?"wife":"husband";
 const S={lang:phoneLang()},NEED=FIRST_WEEK.need;
 const week=()=>Q.spend*Q.usual.length,rs=n=>"₹"+n.toLocaleString("en-IN"),herName=()=>Q.wife.name||t("your_wife");
+// He uses the app without her until he sends an invite
+const alone=()=>role==="husband"&&!Q.phone;
 const t=(k,o={})=>Object.entries(o).reduce((x,[a,b])=>x.replaceAll("{"+a+"}",b),TEXT[S.lang][k]??TEXT.en[k]);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 const im=(src,cls)=>{const i=new Image;i.src=src;i.alt="";if(cls)i.className=cls;return i};
@@ -46,7 +48,7 @@ function view(q){const done=q.days.at(-1)?.date===q.today,start=Math.floor(Math.
 const dateOf=n=>V.days[n-1]?.date??plus(Q.today,n-V.days.length-(V.done?0:1));
 const take=q=>{Q=q;S.lang=q.lang;V=view(q)};
 // Goals, for him and for her
-function goals(){const g=$("#gg");mine=[...Q[Q.role==="wife"?"hers":"his"]];$("#gsub").textContent=t(Q.role==="wife"?"f_goals_her":"f_goals_him",{name:Q.role==="wife"?Q.husband.name:herName()});
+function goals(){const g=$("#gg");mine=[...Q[Q.role==="wife"?"hers":"his"]];$("#gsub").textContent=alone()?t("f_goals_solo"):t(Q.role==="wife"?"f_goals_her":"f_goals_him",{name:Q.role==="wife"?Q.husband.name:herName()});
  const up=()=>{[...g.children].forEach(b=>b.setAttribute("aria-pressed",mine.includes(b.dataset.g)));$("#gn").textContent=t("f_picked",{n:mine.length});$("#gok").disabled=!mine.length};
  g.replaceChildren(...Object.keys(GOALS).map(id=>{const b=el("button","gl");b.dataset.g=id;const s=el("span");s.append(im(goalArt(id)));const i=el("i");i.innerHTML='<svg width="16" height="16" viewBox="0 0 22 22"><path d="M4 12l5 5L18 6" fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/></svg>';b.append(i,s,el("b","",gname(id)),el("small","",rs(GOALS[id])));
   b.onclick=()=>{const at=mine.indexOf(id);if(at>=0)mine.splice(at,1);else if(mine.length<5)mine.push(id);else return toast(t("f_max"));up()};return b}));up()}
@@ -95,7 +97,7 @@ function cast(){const big=(name,o)=>{const c=el("canvas");if(o)draw(c,o.kid?"kid
 
 // Home
 function homeUI(){const n=V.days.length,last=V.days.at(-1),her=role==="wife",say=(a,b="")=>$("#msg").replaceChildren(document.createTextNode(a),el("small","",b)),show=(s,on)=>$(s).style.display=on?"":"none";
- $("#home").classList.toggle("her",her);$("#dayno").textContent=t("f_day",{n:Math.min(DAYS,n+(V.done?0:1))});show("#ask-her",!her&&!Q.wife.joined);show("#msg",her||V.done);show("#ask2",!her&&!V.done);show("#after2",her||V.done);
+ $("#home").classList.toggle("her",her);$("#dayno").textContent=t("f_day",{n:Math.min(DAYS,n+(V.done?0:1))});show("#ask-her",!her&&!alone()&&!Q.wife.joined);show("#msg",her||V.done);show("#ask2",!her&&!V.done);show("#after2",her||V.done);
  const talk=!her&&V.done&&last.result==="red",fix=!her&&V.done&&last.result==="green";show("#late",talk);show("#again",her||fix);$("#again").textContent=t(her?"w_note":"f_drank");$("#again").classList.toggle("y",her);$("#again").classList.toggle("r",!her);$("#after2").style.gridTemplateColumns="1fr";
  if(her)return V.done?say(last.result==="yellow"?t("w_yellow",{n}):t(last.result==="green"?"day_was_green":"day_was_red",{n}),last.result==="red"&&V.dry?t("others_count",{n:V.dry}):""):say(t("day_open"));
  if(!V.done)return;
@@ -121,7 +123,7 @@ $("#again").onclick=()=>role==="wife"?go("note"):drank();$("#heart").onclick=()=
 // Settings
 function settings(){const b=$("#sbody"),key=(cls,txt,f)=>{const e=el("button","k "+cls,txt);e.onclick=f;return e},items=[];
  const lg=el("div","lg");lg.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px";for(const [l,n] of LANG){const k=key("chip "+(l===S.lang?"t":"m"),n,async()=>{try{take(await api(role+"/lang",{lang:l}));paint();home();settings()}catch{toast(t("error"))}});k.lang=l;k.style.fontFamily=l==="en"?"Anek":"Anek-"+l;k.setAttribute("aria-pressed",l===S.lang);lg.append(k)}items.push(lg);
- if(Q.vapid&&"PushManager" in window)items.push(Q.alerts?key("m",t(Q.muted?"unmute":"mute"),()=>change(()=>api(role+"/mute",{on:!Q.muted}))):key("y",t("alerts_on"),()=>change(alerts)));
+ if(Q.vapid&&!alone()&&"PushManager" in window)items.push(Q.alerts?key("m",t(Q.muted?"unmute":"mute"),()=>change(()=>api(role+"/mute",{on:!Q.muted}))):key("y",t("alerts_on"),()=>change(alerts)));
  if(role==="husband"&&!Q.wife.joined)items.push(key("m",t(Q.phone?"f_share_link":"f_invite"),()=>go("invite")));
  if(role==="wife"){const a=el("a","link",t("not_safe",{n:181}));a.href="tel:181";items.push(a)}
  let sure=false;const out=key("r",t(role==="wife"?"leave":"s_delete"),async()=>{if(!sure){sure=true;out.textContent=t(role==="wife"?"s_leave_sure":"s_delete_sure");return}try{await api(role+"/leave",{});localStorage.removeItem("kushi-week");location.href="/"}catch{toast(t("error"))}});items.push(out);
@@ -140,7 +142,7 @@ async function turn(said){const me=++turnNo;talkUI("thinking");const mode=S.mode
   if(!r.unheard){if(r.heard)history.push({role:"user",text:r.heard});history.push({role:"meena",text:r.reply})}
   if(r.state!=="continue")over=r.state;talkUI(over?"continue":"hold_answer");voice(r.audio&&`data:${r.audioType};base64,${r.audio}`);$("#chat").scrollTop=1e6}
  catch(e){if(me!==turnNo||here!=="talk")return;if(e.status===401)return signedOut();toast(t("error"));if(!history.length){over="retry";talkUI("continue")}else talkUI("hold_answer")}}
-function talk(){history=[];over="";$("#chat").replaceChildren();$("#mname").textContent=MEENA[S.lang];$("#priv").textContent=t("h_private",{name:herName()});$("#words").value="";$("#words").placeholder=t("f_type");$("#words").setAttribute("aria-label",t("f_type"));$("#sendit").setAttribute("aria-label",t("f_talk"));turn({})}
+function talk(){history=[];over="";$("#chat").replaceChildren();$("#mname").textContent=MEENA[S.lang];$("#priv").textContent=alone()?t("h_private_solo"):t("h_private",{name:herName()});$("#words").value="";$("#words").placeholder=t("f_type");$("#words").setAttribute("aria-label",t("f_type"));$("#sendit").setAttribute("aria-label",t("f_talk"));turn({})}
 $("#typed").onsubmit=e=>{e.preventDefault();const text=$("#words").value.trim();if(!text||over||$("#sendit").disabled)return;hush();$("#words").value="";turn({text})};
 holdToTalk($("#hold"),{start(){if(over)return;hush();talkUI("listening")},empty(){if(!over)talkUI("hold_answer")},blocked(){if(!over){talkUI("hold_answer");toast(t("mic_blocked"))}},async done(blob){if(!over)turn({audio:await base64(blob),audioType:blob.type})}},()=>!over);
 $("#hold").addEventListener("click",()=>{if(over)afterTalk()});
@@ -149,7 +151,7 @@ async function afterTalk(){hush();const how=over;if(how==="retry")return go("hom
  const next=how==="help"?"serious":S.mode==="help"?"help":"home";if(S.mode==="reflect"&&next==="home"){const q=await api("husband/state").catch(()=>null);go("home");if(q)setTimeout(()=>act(async()=>q),350);return}go(next)}
 
 // Help
-function help(){$("#ht").textContent=t("h_title",{name:Q.husband.name});const o=[["h_five","h_five_b",()=>go("feed"),1],["h_hear","h_hear_b",()=>go("notes")],["f_talk","h_talk_b",()=>{S.mode="help";go("talk")}],...(Q.phone?[["call_name","h_call_b",()=>{location.href="tel:+91"+Q.phone}]]:[]),["h_serious","h_serious_b",()=>go("serious")]];$("#opts").replaceChildren(...o.map(([a,b,f,y])=>{const e=el("button","op"+(y?" y":"")),d=el("div");d.append(el("b","",t(a,{name:herName()})),el("small","",t(b)));e.append(d);e.insertAdjacentHTML("beforeend",CHEV);e.onclick=f;return e}))}
+function help(){$("#ht").textContent=t("h_title",{name:Q.husband.name});const o=[["h_five","h_five_b",()=>go("feed"),1],...(alone()?[]:[["h_hear","h_hear_b",()=>go("notes")]]),["f_talk","h_talk_b",()=>{S.mode="help";go("talk")}],...(Q.phone?[["call_name","h_call_b",()=>{location.href="tel:+91"+Q.phone}]]:[]),["h_serious","h_serious_b",()=>go("serious")]];$("#opts").replaceChildren(...o.map(([a,b,f,y])=>{const e=el("button","op"+(y?" y":"")),d=el("div");d.append(el("b","",t(a,{name:herName()})),el("small","",t(b)));e.append(d);e.insertAdjacentHTML("beforeend",CHEV);e.onclick=f;return e}))}
 const PLAY='<svg width="24" height="24" viewBox="0 0 22 22" aria-hidden="true"><path d="M6 3.500v15l12-7.500z" fill="#2B1B2E"/></svg>';
 function notes(){$("#nlist").replaceChildren(...Q.notes.map(n=>{const e=el("button","op"),d=el("div");d.append(el("b","",n.sender==="wife"?herName():t("my_children")));e.append(d);e.insertAdjacentHTML("beforeend",PLAY);e.onclick=()=>voice("/api/husband/note/"+n.sender+"?"+n.at);return e}),...(Q.notes.length?[]:[el("p","",t("h_no_notes"))]))}
 function putUI(){const amount="₹100";$("#pt").textContent=t("f_put",{amount});$("#pg").textContent=t("f_put_goal",{n:NEED});pair($("#pw"),TICK,t("f_win",{n:NEED}),t("f_win_b",{amount}));pair($("#pl"),CROSS,t("f_lose",{n:NEED}),t("f_lose_b",{amount}));$("#pa").textContent=t("f_after",{amount:"₹99"});$("#pay").textContent=t("pay",{amount})}
@@ -180,7 +182,7 @@ $("#myname").oninput=()=>{$("#joinok").disabled=!$("#myname").value.trim()};
 $("#joinok").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await api("join",{code,name:$("#myname").value.trim(),lang:S.lang});location.href="/app/wife"}catch(x){toast(t(x.status===410?"join_expired":"error"));b.disabled=false}};
 function signedOut(){Q=null;hush();$$(".scr").forEach(s=>s.classList.toggle("on",s.id==="week"));const p=$("#week .pad"),b=el("button","k y",t("start"));b.onclick=()=>{location.href="/"};p.replaceChildren(el("h1","",t(code?"join_expired":"signed_out")),b)}
 
-const ENTER={invite(){$("#wname").value=Q.wife.name;$("#wtel").value=Q.phone??"";lined($("#see1"),TICK,t("f_sees"));lined($("#see2"),CROSS,t("f_never"));$("#invite [data-t=f_send]").textContent=t("f_send");check()},goals,
+const ENTER={invite(){$("#wname").value=Q.wife.name;$("#wtel").value=Q.phone??"";lined($("#see1"),TICK,t("f_sees"));lined($("#see2"),CROSS,t("f_never"));$("#nosend").textContent=t(Q.started?"not_now":"f_solo");check()},goals,
  who(){},join(){$("#jt").textContent=t("f_join",{name:Q.husband.name});$("#joinok").disabled=!$("#myname").value.trim()},note(){S.redo=Q.notes.length>=(Q.children.length?2:1);noteUI()},map(){S.seen=true;makeMap();$("#mapok").textContent=t(role==="wife"||Q.started?"continue":"f_start")},put:putUI,home,talk,help,notes,fived(){},serious(){},
  feed(){const pics=n=>Object.fromEntries(n.map(k=>[k,art("p-"+k)]));stopFeed=KushiFeed.mount($("#feedbox"),{lang:S.lang,seconds:300,assets:{text:feedText,clicks:false,bg:Object.fromEntries("house terrace tamil hindi kannada malayalam".split(" ").map(k=>[k,art("bg-"+k)])),art:{...pics(["woman","girl","boy","girl-small","boy-small"]),tamil:art("p-"+(Q.husband.look.fit??"tamil")),jar:art("jar")},story:Object.fromEntries("meal movie doll bat books bag train scooter case garland tree5 tree6".split(" ").map(k=>[k,art("st-"+k)]))},onDone:()=>go("fived"),onExit:()=>go("help")})},
  week(){const w=Q.days.slice(0,FIRST_WEEK.days),n=w.filter(d=>d.result==="green").length;$("#wkt").textContent=t(n>=NEED?"p_won":"p_lost",{n,amount:"₹100"});$("#wka").textContent=t("p_ask",{amount:"₹99"})}};
