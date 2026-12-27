@@ -9,7 +9,7 @@ const PER_DAY = 10, LINK_DAYS = 7;
 
 /** Texts her the link. Returns false when no text went out, and he then shares the link himself. */
 export async function textInvite(phone: string, path: string, from: { name: string; lang: Lang }): Promise<boolean> {
-  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: secret, RENDER_EXTERNAL_URL: site } = process.env;
+  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: secret, SITE_URL: site } = process.env;
   if (!sid || !secret || !site) return false;
   if (limited(`sms:${phone}`, 1, LINK_DAYS * DAY) || limited("sms", PER_DAY, DAY)) return false;
   const url = `https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, to = `+91${phone}`;
