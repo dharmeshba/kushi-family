@@ -1,65 +1,76 @@
 import "server-only";
-import webpush from "web-push";
+import { sendNotification, type PushSubscription } from "web-push";
+import { translate, type Key, type Vars } from "@/i18n";
 import { sql } from "./db";
-import { translate, type Key } from "@/i18n";
-import type { Goal, Look, Role, State } from "./game";
+import { earns, firstWeekWon, type Child, type Day, type Goal, type Lang, type Look, type Result, type Role } from "./game";
 import type { Member } from "./session";
 
-/** Board day 1 is the start date. Days turn over at midnight in India. */
-export const today = sql`(now() at time zone 'Asia/Kolkata')::date`;
+type Family = {
+  id: string; spend: number; usual_days: number[]; children: Child[]; wife_name: string | null; wife_phone: string | null;
+  started: string | null; deposit: "none" | "test_paid" | "test_returned" | "test_kept"; plan: boolean; today: string;
+};
+/** Days turn over at midnight in India. */
+const today = sql`(now() at time zone 'Asia/Kolkata')::date`;
 
-export async function stateFor(m: Member): Promise<State> {
-  const [f] = await sql`
-    select *, ${today} - start_date + 1 as today, extract(dow from ${today})::int as weekday
-    from families where id = ${m.family_id}`;
-  const [days, goals, transfers, people, notes] = await Promise.all([
-    sql<State["days"]>`select day, result, earned from days where family_id = ${f.id} order by day`,
-    sql<(Goal & { status: string })[]>`select id, name, amount, set_by as "setBy", status from goals where family_id = ${f.id}`,
-    sql`select id, amount, received_at from transfers where family_id = ${f.id}`,
-    sql`select role, name, look, upi_id from members where family_id = ${f.id}`,
-    sql`select id, day from notes where family_id = ${f.id} and kind = 'message' and sender <> ${m.role}
-        order by created_at desc limit 1`,
+/** Everything one phone may know. Her copy leaves out his health answer and the payment. */
+export async function stateFor(m: Member) {
+  const [[f], days, picks, people, notes, [own]] = await Promise.all([
+    sql<Family[]>`select id, spend, usual_days, children, wife_name, wife_phone, started_on::text as started, deposit, plan, ${today}::text as today
+      from families where id = ${m.family_id}`,
+    sql<Day[]>`select date::text, result, earned from days where family_id = ${m.family_id} order by date`,
+    sql<{ role: Role; goal: Goal }[]>`select role, goal from picks where family_id = ${m.family_id} order by role, place`,
+    sql<{ role: Role; name: string; look: Look }[]>`select role, name, look from members where family_id = ${m.family_id}`,
+    sql<{ sender: "wife" | "child"; at: string }[]>`select sender, extract(epoch from created_at)::bigint::text as at from notes where family_id = ${m.family_id} order by sender desc`,
+    sql<{ private: { shake?: string }; alerts: boolean }[]>`select private, push is not null as alerts from members where id = ${m.id}`,
   ]);
-  const sum = (xs: readonly { amount: number }[]) => xs.reduce((a, x) => a + x.amount, 0);
-  const earned = days.reduce((a, d) => a + d.earned, 0);
-  const spent = sum(goals.filter((g) => g.status === "reached"));
-  const pending = transfers.find((t) => !t.received_at);
-  const open = (status: string) => {
-    const g = goals.find((x) => x.status === status);
-    return g ? { id: g.id, name: g.name, amount: g.amount, setBy: g.setBy } : null;
-  };
-  const wife = people.find((p) => p.role === "wife");
-  const husband = people.find((p) => p.role === "husband");
+  const his = people.find((p) => p.role === "husband")!, wife = people.find((p) => p.role === "wife");
+  const goals = (role: Role) => picks.filter((p) => p.role === role).map((p) => p.goal);
   return {
-    role: m.role, lang: m.lang, demo: f.demo, today: f.today, weekday: f.weekday,
-    target: f.target_days, spend: f.spend, usual: f.usual_days, days: [...days],
-    goal: open("active"), suggested: open("suggested"),
-    jar: earned - spent,
-    received: transfers.filter((t) => t.received_at).reduce((a, t) => a + t.amount, 0) - spent,
-    unsent: earned - transfers.reduce((a, t) => a + t.amount, 0),
-    pending: pending ? { id: pending.id, amount: pending.amount } : null,
-    deposit: f.deposit,
-    husband: { name: husband?.name ?? "", look: husband?.look as Look },
-    wife: { name: wife?.name ?? f.wife_name, phone: f.wife_phone, upi: wife?.upi_id ?? null, joined: !!wife },
-    muted: m.muted,
-    note: notes[0] ? { id: notes[0].id, day: notes[0].day } : null,
-    vapid: process.env.VAPID_PUBLIC_KEY ?? null,
+    role: m.role, lang: m.lang, today: f.today, started: f.started, spend: f.spend, usual: f.usual_days, children: f.children,
+    husband: { name: his.name, look: his.look }, wife: { name: wife?.name ?? f.wife_name ?? "", joined: !!wife },
+    his: goals("husband"), hers: goals("wife"), days: [...days], notes: [...notes],
+    alerts: own.alerts, muted: m.muted, vapid: process.env.VAPID_PUBLIC_KEY ?? null,
+    ...(m.role === "husband" && { phone: f.wife_phone, deposit: f.deposit, plan: f.plan, risk: atRisk(own.private) }),
   };
 }
+export type State = Awaited<ReturnType<typeof stateFor>>;
 
-/** Tells the other phone, in that phone's language. A failed push never fails the action. */
-export async function notify(familyId: string, to: Role, key: Key, vars: Record<string, string | number>) {
+export const atRisk = (answers: { shake?: string }) => answers.shake === "sometimes" || answers.shake === "often";
+
+/** Writes today's square. He can correct it until midnight, but a day he talked over stays yellow if he taps "I drank" again. */
+export async function record(m: Member, result: Result) {
+  const news = await sql.begin(async (tx) => {
+    // The lock keeps two quick taps from both sending her an alert.
+    const [f] = await tx<Family[]>`select *, started_on::text as started, ${today}::text as today from families where id = ${m.family_id} for update`;
+    if (!f.started) return null;
+    const [was] = await tx<Day[]>`select result from days where family_id = ${f.id} and date = ${f.today}`;
+    if (was?.result === "yellow" && result === "red") return { fresh: false };
+    await tx`insert into days (family_id, date, result, earned) values (${f.id}, ${f.today}, ${result}, ${earns(result, f.today, f.usual_days, f.spend)})
+      on conflict (family_id, date) do update set result = excluded.result, earned = excluded.earned, recorded_at = now()`;
+    if (f.deposit !== "none") {
+      const won = firstWeekWon(await tx<Day[]>`select result from days where family_id = ${f.id} order by date limit 7`);
+      await tx`update families set deposit = ${won === null ? "test_paid" : won ? "test_returned" : "test_kept"} where id = ${f.id}`;
+    }
+    return { fresh: !was };
+  });
+  if (news?.fresh && result === "green") await notify(m.family_id, "wife", "push_green", { name: m.name });
+  return news !== null;
+}
+
+/** Tells the other phone, in that phone's language. A failed alert never fails the action. */
+export async function notify(familyId: string, to: Role, key: Key, vars: Vars) {
   const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = process.env;
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return;
-  const [p] = await sql`select id, lang, push from members
+  const [p] = await sql<{ id: string; lang: Lang; push: PushSubscription }[]>`select id, lang, push from members
     where family_id = ${familyId} and role = ${to} and push is not null and not muted`;
   if (!p) return;
   try {
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-    await webpush.sendNotification(p.push, JSON.stringify({ body: translate(p.lang, key, vars), url: `/app/${to}` }));
+    await sendNotification(p.push, JSON.stringify({ body: translate(p.lang, key, vars), url: `/app/${to}` }), {
+      timeout: 5000, vapidDetails: { subject: VAPID_SUBJECT, publicKey: VAPID_PUBLIC_KEY, privateKey: VAPID_PRIVATE_KEY },
+    });
   } catch (e) {
-    const gone = [404, 410].includes((e as { statusCode?: number }).statusCode ?? 0);
-    if (gone) await sql`update members set push = null where id = ${p.id}`;
-    else console.error("push failed", e);
+    const status = (e as { statusCode?: number }).statusCode ?? 0;
+    if (status === 404 || status === 410) await sql`update members set push = null where id = ${p.id}`;
+    else console.error("push failed", status);
   }
 }

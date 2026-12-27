@@ -1,64 +1,68 @@
-export const LANGS = ["ta", "hi", "te", "kn", "ml", "en"] as const;
+// The rules of the board and the jars. No imports, so the server, the screens and the tests share one copy.
+export const LANGS = ["en", "hi", "ta", "te", "kn", "ml"] as const;
 export type Lang = (typeof LANGS)[number];
-export const OUTFITS = ["tamil", "hindi", "telugu", "kannada", "malayalam"] as const;
-export type Outfit = (typeof OUTFITS)[number];
-export const outfitFor: Record<Lang, Outfit> = {
-  ta: "tamil", hi: "hindi", te: "telugu", kn: "kannada", ml: "malayalam", en: "tamil",
-};
-export type Look = { outfit: Outfit; skin: number; moustache: boolean; glasses: boolean };
-export type Role = "husband" | "wife";
-export const SEATS = ["husband", "wife", "demo-husband", "demo-wife"] as const;
-export type Seat = (typeof SEATS)[number];
-export const roleOf = (seat: Seat) => seat.replace("demo-", "") as Role;
+export const ROLES = ["husband", "wife"] as const;
+export type Role = (typeof ROLES)[number];
+export type Look = { fit: string; tone: number; moustache: boolean; glasses: boolean; age: number };
+export type Child = { sex: "boy" | "girl"; age: number };
 
-export const DAYS = 28;
-/** Dry days a week that light up that week's ladder. */
-export const LADDER = 5;
+/** Squares on one board. After the last one, the next board starts. */
+export const DAYS = 30;
+export const MAX_PICKS = 5;
+/** The first week's promise: this many green days in the first seven he records. */
+export const FIRST_WEEK = { days: 7, need: 5, amount: 100 };
 
-export type Result = "dry" | "drank";
-export type Goal = { id: string; name: string; amount: number; setBy: Role };
-export type State = {
-  role: Role;
-  lang: Lang;
-  demo: boolean;
-  today: number;
-  weekday: number;
-  target: number;
-  spend: number;
-  usual: number[];
-  days: { day: number; result: Result; earned: number }[];
-  goal: Goal | null;
-  suggested: Goal | null;
-  /** Savings towards the current goal. */
-  jar: number;
-  /** Savings she has confirmed towards the current goal. */
-  received: number;
-  /** Savings he has not sent yet. */
-  unsent: number;
-  pending: { id: string; amount: number } | null;
-  deposit: string;
-  husband: { name: string; look: Look };
-  wife: { name: string | null; phone: string | null; upi: string | null; joined: boolean };
-  muted: boolean;
-  /** The latest voice message from the other phone. */
-  note: { id: string; day: number | null } | null;
-  vapid: string | null;
-};
+export const GOALS = {
+  meal: 1200, books: 2000, paint: 4800, fees: 15100, trip: 22000, scooter: 40600, gold: 48000, college: 50000, home: 600000,
+} as const;
+export type Goal = keyof typeof GOALS;
+export const isGoal = (g: unknown): g is Goal => typeof g === "string" && Object.hasOwn(GOALS, g);
 
-export const weekly = (spend: number, usual: number[]) => spend * usual.length;
-export const monthly = (spend: number, usual: number[]) => Math.round((weekly(spend, usual) * 52) / 12);
-/** What drinking half as often keeps over a number of months. */
-export const halfSaved = (spend: number, usual: number[], months: number) =>
-  Math.round((weekly(spend, usual) * 52 * months) / 12 / 2);
-/** One more dry day a week than he has now. */
-export const weeklyGoal = (usual: number[]) => Math.min(7, 8 - usual.length);
-/** Four weeks of that, always leaving room for two hard days. */
-export const targetFor = (usual: number[]) => Math.min(DAYS - 2, weeklyGoal(usual) * 4);
+export type Result = "green" | "yellow" | "red";
+export type Day = { date: string; result: Result; earned: number };
+export type Jar = { id: Goal; price: number; who: Role | "both"; weeks: number };
 
-/** Weekday (0 = Sunday) of a board day, given today's board day and weekday. */
-export const weekdayOf = (day: number, s: Pick<State, "today" | "weekday">) =>
-  (((s.weekday + day - s.today) % 7) + 7) % 7;
-export const isUsual = (day: number, s: Pick<State, "today" | "weekday" | "usual">) =>
-  s.usual.includes(weekdayOf(day, s));
-export const dryCount = (s: Pick<State, "days">) => s.days.filter((d) => d.result === "dry").length;
-export const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+/** Goals both picked come first, then his and hers in turn, up to five. Jars then fill cheapest first. */
+export function plan(his: Goal[], hers: Goal[], perWeek: number): { jars: Jar[]; later: Goal[] } {
+  const both = his.filter((g) => hers.includes(g));
+  const h = his.filter((g) => !both.includes(g));
+  const w = hers.filter((g) => !both.includes(g));
+  const order = [...both];
+  for (let i = 0; i < Math.max(h.length, w.length); i++) order.push(...[h[i], w[i]].filter(isGoal));
+  let sum = 0;
+  const jars = order.slice(0, 5).sort((a, b) => GOALS[a] - GOALS[b]).map((id): Jar => {
+    sum += GOALS[id];
+    const who = both.includes(id) ? "both" : his.includes(id) ? "husband" : "wife";
+    return { id, price: GOALS[id], who, weeks: Math.ceil(sum / perWeek) };
+  });
+  return { jars, later: order.slice(5) };
+}
+
+/** One jar at a time: what is left over starts the next. */
+export function fill(jars: Pick<Jar, "price">[], saved: number) {
+  return jars.map((j) => {
+    const got = Math.min(j.price, Math.max(0, saved));
+    saved -= got;
+    return got;
+  });
+}
+
+/** He always moves. The family waits on a red day and joins him on the next green or yellow one. */
+export function board(days: Pick<Day, "result" | "earned">[]) {
+  let family = 0;
+  days.forEach((d, i) => { if (d.result !== "red") family = i + 1; });
+  return { him: days.length, family, saved: days.reduce((a, d) => a + d.earned, 0), dry: days.filter((d) => d.result === "green").length };
+}
+
+/** 0 = Monday … 6 = Sunday, for a date written YYYY-MM-DD. */
+export const weekday = (date: string) => (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7;
+/** Only a dry day on a day he usually drinks saves money. */
+export const earns = (result: Result, date: string, usual: number[], spend: number) =>
+  result === "green" && usual.includes(weekday(date)) ? spend : 0;
+
+/** null until he has recorded a full first week. */
+export function firstWeekWon(days: Pick<Day, "result">[]) {
+  const week = days.slice(0, FIRST_WEEK.days);
+  if (week.length < FIRST_WEEK.days) return null;
+  return week.filter((d) => d.result === "green").length >= FIRST_WEEK.need;
+}
