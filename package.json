@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:landing": "next build && node scripts/landing.mjs",
     "start": "next start",
     "lint": "eslint"
   },

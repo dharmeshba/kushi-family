@@ -45,6 +45,8 @@ npm run dev                       # http://localhost:3000
 node --test src/lib/game.test.ts  # the rules of the board and the jars
 ```
 
+The landing page is `src/app/welcome`. `npm run build:landing` writes it to `landing/`, a static site for kushi.family that needs no server or keys.
+
 For alerts, also set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (make a pair with `npx web-push generate-vapid-keys`) and `VAPID_SUBJECT`, a web address or `mailto:` link.
 
 For SMS invites, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SITE_URL`, the site's own address such as `https://app.kushi.family`.
