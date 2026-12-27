@@ -467,5 +467,13 @@
   "v_f_put": "You can put one hundred rupees on your first week. If you reach your goal, you get it back. If you do not, Kushi Family keeps it. After that, it costs ninety nine rupees a month, and we will ask you first.",
   "v_f_thanks": "Thank you for telling the truth. Do you want to talk about it?",
   "v_h_title": "I am here. What would help you right now?",
-  "v_h_done": "Five minutes are done. How do you feel now?"
+  "v_h_done": "Five minutes are done. How do you feel now?",
+  "f_share_link": "Share her link again",
+  "f_type": "Or type here",
+  "s_delete": "Delete our board",
+  "s_delete_sure": "Tap again to delete. All your days, jars and voice notes will be erased from both phones. You can't get them back.",
+  "s_leave_sure": "Tap again to leave. Your goals and voice notes will be erased.",
+  "w_yellow": "Day {n} is yellow. He talked it over with Meena.",
+  "w_note": "Send him your voice",
+  "s_alerts_blocked": "Alerts are blocked. Allow them in your browser settings."
 }

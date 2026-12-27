@@ -36,8 +36,9 @@ const LONGEST = 28_000;
 /**
  * Turns a button into "hold to talk". It records while held; Enter or Space starts and stops it.
  * on: { start, done(blob), empty, blocked }. The microphone closes as soon as he lets go.
+ * While can() is false the button is an ordinary button.
  */
-export function holdToTalk(button, on) {
+export function holdToTalk(button, on, can = () => true) {
   let wanted = false, rec = null, timer;
   async function begin() {
     if (wanted || button.disabled) return;
@@ -66,9 +67,8 @@ export function holdToTalk(button, on) {
   function end() {
     if (rec) { if (rec.state !== "inactive") rec.stop(); } else wanted = false;
   }
-  button.addEventListener("pointerdown", (e) => { button.setPointerCapture(e.pointerId); begin(); });
+  button.addEventListener("pointerdown", (e) => { if (!can()) return; button.setPointerCapture(e.pointerId); begin(); });
   for (const n of ["pointerup", "pointercancel"]) button.addEventListener(n, end);
-  button.addEventListener("keydown", (e) => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (wanted) end(); else begin(); } });
+  button.addEventListener("keydown", (e) => { if (can() && !e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (wanted) end(); else begin(); } });
   button.addEventListener("contextmenu", (e) => e.preventDefault());
-  return end;
 }

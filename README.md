@@ -6,34 +6,41 @@ Built for the Sarvam Year-End Hackathon, December 2026.
 
 ## Status
 
-The design is being worked out in clickable prototypes. The production app has its database schema, text in six languages and server helpers, but no screens yet.
+The app works from his first screen to a shared board on two phones. It can be installed on an Android home screen.
 
-- `public/prototype/onboarding.html`: language, family, questions, and a story of what his savings could become
-- `public/prototype/tracker.html`: inviting his wife, shared goals, the daily board, and help for a hard evening
+- He sets up the family by tapping or speaking, then sees what his drinking money could become.
+- His wife joins with a one-time link. Each picks up to five goals, and the app turns them into shared jars.
+- Each day he says whether he drank. A dry day is green. A day he talks over with Meena is yellow. Otherwise it is red, and the family waits for him.
+- "I need help" opens a five-minute distraction, the family's voice notes, Meena, a call to his wife, or a counsellor.
+- His wife sees the days and the jars. She never sees what he tells Meena, his health answer or the payment.
 
-Download either file and open it in a browser. They work offline. In them, the SMS, the payment, the phone call, the voice notes and his side of the talk with Meena are examples, and prices are estimates.
+Not finished: he shares the invite link himself because SMS is not connected, the ₹100 and ₹99 payments are in test mode, and prices are estimates. The first clickable prototypes are still in `public/prototype/`.
 
 ## Sarvam products used
 
 | Product | Use | Code |
 | --- | --- | --- |
-| Bulbul v4 (text to speech) | Meena's voice in six languages | `agent/server.mjs`, `scripts/voice.mjs` |
-| Saaras v4 (speech to text) | Hears what he says to Meena | `agent/server.mjs` |
-| Sarvam 105B | Meena's replies, and translation of the app's text | `agent/server.mjs`, `scripts/translate.mjs` |
-| Prism | Safety checks on what he says and on every reply | `agent/server.mjs` |
+| Bulbul v4 (text to speech) | Meena's voice in six languages | `agent/meena.mjs`, `scripts/voice.mjs` |
+| Saaras v4 (speech to text) | Hears his answers and what he says to Meena | `agent/meena.mjs` |
+| Sarvam 105B | Meena's replies, turning spoken answers into choices, and translation of the app's text | `agent/meena.mjs`, `src/lib/listen.ts`, `scripts/translate.mjs` |
+| Prism | Safety checks on what he says and on every reply | `agent/meena.mjs` |
 | Mayura (translation) | Spoken Hindi lines | `scripts/translate.mjs` |
 
 The languages are English, Hindi, Tamil, Telugu, Kannada and Malayalam. Native speakers have not checked the translations yet.
 
 ## Run it
 
-You need Node 22 and a [Sarvam API key](https://dashboard.sarvam.ai).
+You need Node 22, any Postgres database, and a [Sarvam API key](https://dashboard.sarvam.ai).
 
 ```bash
 npm install
-npm run dev                                  # http://localhost:3000, links to the prototypes
-SARVAM_API_KEY=... node agent/server.mjs     # http://localhost:8790, talk to Meena live
+export DATABASE_URL=postgres://...  SARVAM_API_KEY=...
+psql "$DATABASE_URL" -f supabase/migrations/20261225120000_init.sql
+npm run dev                       # http://localhost:3000
+node --test src/lib/game.test.ts  # the rules of the board and the jars
 ```
+
+For alerts, also set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (make a pair with `npx web-push generate-vapid-keys`) and `VAPID_SUBJECT`, a web address or `mailto:` link.
 
 ## Safety
 

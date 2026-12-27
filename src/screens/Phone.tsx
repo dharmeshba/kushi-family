@@ -9,6 +9,7 @@ export default function Phone({ html, screens }: { html: string; screens: "start
     const phone = document.getElementById("phone")!;
     if (mounted.has(phone)) return;
     mounted.add(phone);
+    navigator.serviceWorker?.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
     (screens === "start" ? import("./start") : import("./home")).then((m) => m.mount());
   }, [screens]);
   return <main id="phone" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />;
