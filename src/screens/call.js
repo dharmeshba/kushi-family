@@ -3,19 +3,20 @@
 import { api } from "./kit";
 
 const LANGUAGE = { en: "English", hi: "Hindi", ta: "Tamil", te: "Telugu", kn: "Kannada", ml: "Malayalam" };
-/** Billed by the minute. The agent has the same limit; this one also covers a call that hangs. */
-const LONGEST = 5 * 60_000;
 
 /**
  * Starts a call from a tap. on: { line(who, text), speaking(yes), end(stop) }.
  * end() runs once, when the call is over: stop is undefined after a normal end, or { reply, audio, audioType } when a
- * check ended it; reply is missing if the check itself could not run. Throws if the call cannot start.
+ * check ended it; reply is missing if the check itself could not run. Throws if the call cannot start, also when today's minutes are used up.
  * Returns a function that hangs up.
  */
 export async function startCall({ lang, name, wife }, on) {
   // Asked first, because the SDK connects even when the microphone is refused.
   (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop());
   const { ConversationAgent, BrowserAudioInterface, InteractionType, AgentState } = await import("@sarvam/voice-agents-sdk/browser");
+  const { id, minutes } = await api("husband/call", {});
+  // keepalive: also sent when he closes the app during the call.
+  const release = () => api("husband/hangup", undefined, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
   const his = [];
   let over = false, live = false, timer;
 
@@ -23,9 +24,13 @@ export async function startCall({ lang, name, wife }, on) {
     if (over) return;
     over = true;
     clearTimeout(timer);
+    removeEventListener("pagehide", gone);
+    release();
     await agent.stop().catch(() => {});
     if (live) on.end(stop);
   }
+  const gone = () => finish();
+  addEventListener("pagehide", gone);
   async function check(who, text) {
     const earlier = his.slice(-2);
     if (who === "him") his.push(text);
@@ -37,7 +42,7 @@ export async function startCall({ lang, name, wife }, on) {
 
   const agent = new ConversationAgent({
     apiKey: "", // our server adds it
-    baseUrl: location.origin + "/api/call/",
+    baseUrl: location.origin + `/api/call/${id}/`,
     config: {
       org_id: "kushi", workspace_id: "kushi", app_id: "meena", // the server decides the real ones
       // A new identity for each call, so Sarvam's logs do not tie his calls together or to him.
@@ -65,6 +70,6 @@ export async function startCall({ lang, name, wife }, on) {
     throw e;
   }
   live = true;
-  timer = setTimeout(finish, LONGEST);
+  timer = setTimeout(finish, minutes * 60_000 - 5000); // Sarvam bills whole minutes
   return () => finish();
 }

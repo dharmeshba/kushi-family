@@ -41,7 +41,7 @@ You need Node 22, any Postgres database, and a [Sarvam API key](https://dashboar
 ```bash
 npm install
 export DATABASE_URL=postgres://...  SARVAM_API_KEY=...
-psql "$DATABASE_URL" -f supabase/migrations/20261225120000_init.sql
+cat supabase/migrations/*.sql | psql "$DATABASE_URL"
 npm run dev                       # http://localhost:3000
 node --test src/lib/game.test.ts  # the rules of the board and the jars
 ```
@@ -49,6 +49,8 @@ node --test src/lib/game.test.ts  # the rules of the board and the jars
 The landing page is `src/app/welcome`. `npm run build:landing` writes it to `landing/`, a static site for kushi.family that needs no server or keys.
 
 For alerts, also set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (make a pair with `npx web-push generate-vapid-keys`) and `VAPID_SUBJECT`, a web address or `mailto:` link.
+
+For live calls, make a Voice Agents agent with the prompt in `agent/call-prompt.md` and set `SARVAM_AGENT_KEY`, `SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_APP_ID` and `SARVAM_APP_VERSION`. Everyone together gets five minutes of calls a day (`src/lib/calls.ts`). After that, and without these settings, he talks to our own Meena.
 
 For SMS invites, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `SITE_URL`, the site's own address such as `https://app.kushi.family`.
 

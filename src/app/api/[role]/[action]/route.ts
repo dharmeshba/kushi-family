@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BadRequest, MAX_BODY, guard, turn } from "../../../../../agent/meena.mjs";
+import { endCall, holdCall } from "@/lib/calls";
 import { sql } from "@/lib/db";
 import { atRisk, record, stateFor } from "@/lib/family";
 import { lang, name, phone, picks, push, read } from "@/lib/input";
@@ -105,6 +106,17 @@ const his: Record<string, Handler> = {
       console.error("talk failed:", (e as Error).name);
       return fail(502, "meena");
     }
+  },
+  /** Holds minutes for a live call before his phone dials. */
+  async call(m) {
+    if (limited(`call:${m.family_id}`, 10)) return fail(429, "slow");
+    const call = await holdCall();
+    return call ? Response.json(call, { headers: NONE }) : fail(429, "no minutes");
+  },
+  async hangup(_, req) {
+    const b = await read(req, z.object({ id: z.uuid() }));
+    if (b instanceof Response) return b;
+    await endCall(b.id);
   },
   /** Checks one line of a live call. Nothing is stored. */
   async guard(m, req) {
