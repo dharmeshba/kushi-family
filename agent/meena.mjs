@@ -268,3 +268,13 @@ export async function turn(body) {
   }
   return say(line(lang, step), state, true, { fallback: true })
 }
+
+/** For a live call on Sarvam's voice agent, which speaks without our checks. Takes one finished line of the call.
+ *  Returns null when it is fine, or the fixed line that ends the call. He may change language during a call, so hers is not checked. */
+export async function guard({ lang, who, text, earlier }) {
+  const reason = who === "him" ? (await check(text, earlier, "help")).risk : (await replyOk(text)) ? null : "reply"
+  if (!reason) return null
+  const reply = LINES[lang][reason === "reply" ? "unsure" : reason]
+  const audio = await speak(reply, lang, true).catch((e) => (console.error("speech failed:", e.message), null))
+  return { reason, reply, audio, audioType: "audio/mpeg" }
+}

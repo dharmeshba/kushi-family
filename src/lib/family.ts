@@ -1,5 +1,6 @@
 import "server-only";
 import { sendNotification, type PushSubscription } from "web-push";
+import { LINES } from "../../agent/lines.mjs";
 import { translate, type Key, type Vars } from "@/i18n";
 import { sql } from "./db";
 import { earns, firstWeekWon, type Child, type Day, type Goal, type Lang, type Look, type Result, type Role } from "./game";
@@ -30,7 +31,9 @@ export async function stateFor(m: Member) {
     husband: { name: his.name, look: his.look }, wife: { name: wife?.name ?? f.wife_name ?? "", joined: !!wife },
     his: goals("husband"), hers: goals("wife"), days: [...days], notes: [...notes],
     alerts: own.alerts, muted: m.muted, vapid: process.env.VAPID_PUBLIC_KEY ?? null,
-    ...(m.role === "husband" && { phone: f.wife_phone, deposit: f.deposit, plan: f.plan, risk: atRisk(own.private) }),
+    ...(m.role === "husband" && { phone: f.wife_phone, deposit: f.deposit, plan: f.plan, risk: atRisk(own.private),
+      // How she opens a live call. Sarvam speaks this line but sends no text for it.
+      call: process.env.SARVAM_APP_ID ? LINES[m.lang].open_help : null }),
   };
 }
 export type State = Awaited<ReturnType<typeof stateFor>>;

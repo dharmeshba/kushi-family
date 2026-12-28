@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequest, MAX_BODY, turn } from "../../../../../agent/meena.mjs";
+import { BadRequest, MAX_BODY, guard, turn } from "../../../../../agent/meena.mjs";
 import { sql } from "@/lib/db";
 import { atRisk, record, stateFor } from "@/lib/family";
 import { lang, name, phone, picks, push, read } from "@/lib/input";
@@ -8,6 +8,10 @@ import { fail, hash, limited, memberFor, signOut, token, type Member } from "@/l
 
 type Handler = (m: Member, req: Request) => Promise<Response | void>;
 const on = z.object({ on: z.boolean() });
+const words = z.string().trim().min(1).max(1000);
+const said = z.object({ who: z.enum(["him", "meena"]), text: words, earlier: z.array(words).max(2) });
+
+const NONE = { "cache-control": "no-store" };
 
 const both: Record<string, Handler> = {
   async picks(m, req) {
@@ -102,9 +106,14 @@ const his: Record<string, Handler> = {
       return fail(502, "meena");
     }
   },
+  /** Checks one line of a live call. Nothing is stored. */
+  async guard(m, req) {
+    if (limited(`guard:${m.family_id}`, 200)) return fail(429, "slow");
+    const b = await read(req, said);
+    if (b instanceof Response) return b;
+    return Response.json({ stop: await guard({ ...b, lang: m.lang }) }, { headers: NONE });
+  },
 };
-
-const NONE = { "cache-control": "no-store" };
 
 export async function GET(_: Request, ctx: RouteContext<"/api/[role]/[action]">) {
   const { role, action } = await ctx.params;

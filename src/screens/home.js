@@ -134,18 +134,26 @@ $("#gear").onclick=settings;$("#sclose").onclick=()=>$("#settings").classList.re
 
 // Meena, live. The phone keeps the conversation and sends it each turn; nothing he says is stored
 let history=[],over="",turnNo=0;
+// A live call on the help screen: "" when there is none, then ask, calling, live
+let phone="",hang=null;
 const bubble=(who,text)=>{const b=el("div","bub"+(who==="him"?" me":""),text);$("#chat").append(b);$("#chat").scrollTop=1e6;return b};
-function talkUI(k){$("#hold").innerHTML=(k==="hold_answer"||k==="listening"?MIC:"")+"<span></span>";$("#hold span").textContent=t(k);$("#hold").disabled=k==="thinking";$("#sendit").disabled=k==="thinking";$("#typed").style.display=over?"none":""}
+function talkUI(k){$("#hold").innerHTML=(k==="hold_answer"||k==="listening"?MIC:"")+"<span></span>";$("#hold span").textContent=t(k);$("#hold").disabled=k==="thinking";$("#sendit").disabled=k==="thinking";$("#typed").style.display=over||phone?"none":"";$("#nocall").style.display=phone==="ask"?"":"none"}
 async function turn(said){const me=++turnNo;talkUI("thinking");const mode=S.mode;
  try{const r=await api("husband/talk",{mode,history,...said});if(me!==turnNo||here!=="talk")return;
   if(r.heard)bubble("him",r.heard);bubble("meena",r.reply);
   if(!r.unheard){if(r.heard)history.push({role:"user",text:r.heard});history.push({role:"meena",text:r.reply})}
   if(r.state!=="continue")over=r.state;talkUI(over?"continue":"hold_answer");voice(r.audio&&`data:${r.audioType};base64,${r.audio}`);$("#chat").scrollTop=1e6}
  catch(e){if(me!==turnNo||here!=="talk")return;if(e.status===401)return signedOut();toast(t("error"));if(!history.length){over="retry";talkUI("continue")}else talkUI("hold_answer")}}
-function talk(){history=[];over="";$("#chat").replaceChildren();$("#mname").textContent=MEENA[S.lang];$("#priv").textContent=alone()?t("h_private_solo"):t("h_private",{name:herName()});$("#words").value="";$("#words").placeholder=t("f_type");$("#words").setAttribute("aria-label",t("f_type"));$("#sendit").setAttribute("aria-label",t("f_talk"));turn({})}
+function talk(){history=[];over="";$("#chat").replaceChildren();$("#mname").textContent=MEENA[S.lang];$("#priv").textContent=alone()?t("h_private_solo"):t("h_private",{name:herName()});$("#words").value="";$("#words").placeholder=t("f_type");$("#words").setAttribute("aria-label",t("f_type"));$("#sendit").setAttribute("aria-label",t("f_talk"));phone="";if(S.mode==="help"&&Q.call){phone="ask";$("#priv").textContent=t("call_note");talkUI("call_start")}else turn({})}
+const ownMeena=()=>{phone="";$("#priv").textContent=alone()?t("h_private_solo"):t("h_private",{name:herName()});turn({})};$("#nocall").onclick=ownMeena;
+async function dial(){const me=++turnNo,mine=()=>me===turnNo&&here==="talk";hush();phone="calling";talkUI("call_wait");$("#hold").disabled=true;
+ try{const {startCall}=await import("./call"),h=await startCall({lang:S.lang,name:Q.husband.name,wife:alone()?"":herName()},{line(who,text){if(mine())bubble(who,text)},speaking(on){$("#talk").classList.toggle("speaking",on)},
+   end(stop){$("#talk").classList.remove("speaking");hang=null;if(!mine())return;phone="";over=stop?"help":"done";talkUI("continue");if(stop?.reply){bubble("meena",stop.reply);voice(stop.audio&&`data:${stop.audioType};base64,${stop.audio}`)}}});
+  if(!mine())return h();hang=h;phone="live";talkUI("call_end");bubble("meena",Q.call)}
+ catch(e){if(!mine())return;console.error("call failed:",e.message);if(e.name==="NotAllowedError")toast(t("mic_blocked"));ownMeena()}}
 $("#typed").onsubmit=e=>{e.preventDefault();const text=$("#words").value.trim();if(!text||over||$("#sendit").disabled)return;hush();$("#words").value="";turn({text})};
-holdToTalk($("#hold"),{start(){if(over)return;hush();talkUI("listening")},empty(){if(!over)talkUI("hold_answer")},blocked(){if(!over){talkUI("hold_answer");toast(t("mic_blocked"))}},async done(blob){if(!over)turn({audio:await base64(blob),audioType:blob.type})}},()=>!over);
-$("#hold").addEventListener("click",()=>{if(over)afterTalk()});
+holdToTalk($("#hold"),{start(){if(over)return;hush();talkUI("listening")},empty(){if(!over)talkUI("hold_answer")},blocked(){if(!over){talkUI("hold_answer");toast(t("mic_blocked"))}},async done(blob){if(!over)turn({audio:await base64(blob),audioType:blob.type})}},()=>!over&&!phone);
+$("#hold").addEventListener("click",()=>{if(over)afterTalk();else if(phone==="ask")dial();else hang?.()});
 async function afterTalk(){hush();const how=over;if(how==="retry")return go("home");
  // A finished talk turned today yellow on the server; the family walks when he is back on the board
  const next=how==="help"?"serious":S.mode==="help"?"help":"home";if(S.mode==="reflect"&&next==="home"){const q=await api("husband/state").catch(()=>null);go("home");if(q)setTimeout(()=>act(async()=>q),350);return}go(next)}
@@ -192,7 +200,7 @@ const speak=()=>line()&&voice(clip(S.lang,line())),go=id=>{if(location.hash==="#
 const back=()=>({goals:role==="wife"?"map":"invite",join:"who",note:S.seen?"home":"goals",map:role==="wife"?"note":"goals",put:"map",notes:"help",serious:"help",invite:Q.started?"home":"goals"})[here]??"home";
 function show(){let id=location.hash.slice(1);const ok=code?["who","join"]:["goals","map","home",...(role==="wife"?["note"]:HIS)];if(!ok.includes(id))id=code?"who":next();
  if(role==="husband"&&!Q.started&&["home","talk","help","week"].includes(id))id=next();if(id==="put"&&(Q.risk||Q.started||Q.deposit!=="none"))id=next();if(id==="invite"&&Q.wife.joined)id=next();
- hush();stopFeed?.();stopFeed=null;here=id;$$(".scr").forEach(s=>s.classList.toggle("on",s.id===id));paint();ENTER[id]();$(".scr.on .pad")?.scrollTo(0,0);speak()}
+ hush();turnNo++;hang?.();stopFeed?.();stopFeed=null;here=id;$$(".scr").forEach(s=>s.classList.toggle("on",s.id===id));paint();ENTER[id]();$(".scr.on .pad")?.scrollTo(0,0);speak()}
 
 $$("[data-bg]").forEach(b=>b.style.backgroundImage=`url(${art("bg-"+b.dataset.bg)})`);$("#board").style.backgroundImage=`url(${art("bg-board")})`;
 $$(".say").forEach(b=>{b.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B1B2E" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="#2B1B2E"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600"/><path d="M18.300 6.500a8 8 0 0 1 0 11"/></svg>';b.onclick=()=>talking?hush():speak()});

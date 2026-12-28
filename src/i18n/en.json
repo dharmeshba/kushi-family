@@ -478,5 +478,10 @@
   "s_leave_sure": "Tap again to leave. Your goals and voice notes will be erased.",
   "w_yellow": "Day {n} is yellow. He talked it over with Meena.",
   "w_note": "Send him your voice",
-  "s_alerts_blocked": "Alerts are blocked. Allow them in your browser settings."
+  "s_alerts_blocked": "Alerts are blocked. Allow them in your browser settings.",
+  "call_start": "Call Meena",
+  "call_no": "Hold to talk instead",
+  "call_wait": "Calling Meena",
+  "call_end": "End call",
+  "call_note": "Sarvam, the company behind Meena's voice, records this call and deletes it after 1 day."
 }
