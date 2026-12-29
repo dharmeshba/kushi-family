@@ -4,6 +4,10 @@ Kushi.family helps men in India drink less, together with their family. He says 
 
 Built for the Sarvam Year-End Hackathon, December 2026.
 
+- [Live app](https://app.kushi.family)
+- [Demo video, two minutes](https://drive.google.com/file/d/1U-H4SuvwRSVxe5PcVdtGRU1ouaCZfrxH/view?usp=sharing)
+- [Launch post on X](https://x.com/dharmeshba/status/2137839377648919026)
+
 ## Status
 
 The app works from his first screen to a shared board on two phones. It can be installed on an Android home screen.
