@@ -31,10 +31,9 @@ Not finished: the ₹100 and ₹99 payments are in test mode, and prices are est
 | --- | --- | --- |
 | Bulbul v4 (text to speech) | Meena's voice in six languages | `agent/meena.mjs`, `scripts/voice.mjs` |
 | Saaras v4 (speech to text) | Hears his answers and what he says to Meena | `agent/meena.mjs` |
-| Sarvam 105B | Meena's replies, turning spoken answers into choices, and translation of the app's text | `agent/meena.mjs`, `src/lib/listen.ts`, `scripts/translate.mjs` |
+| Sarvam 105B | Meena's replies, turning spoken answers into choices, and the app's text in five Indian languages | `agent/meena.mjs`, `src/lib/listen.ts`, `scripts/translate.mjs` |
 | Prism | Safety checks on what he says and on every reply | `agent/meena.mjs` |
 | Voice Agents (Samvaad) | The live call with Meena on the help screen | `src/screens/call.js`, `src/app/api/call/`, `agent/call-prompt.md` |
-| Mayura (translation) | Spoken Hindi lines | `scripts/translate.mjs` |
 
 The languages are English, Hindi, Tamil, Telugu, Kannada and Malayalam. Native speakers have not checked the translations yet.
 

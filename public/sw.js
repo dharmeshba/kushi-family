@@ -1,5 +1,5 @@
 // Alerts, and a copy of the pictures, fonts and voices so the app opens quickly on a slow connection.
-const CACHE = "kushi-1", KEEP = /^\/(art|fonts|voice|icons)\//;
+const CACHE = "kushi-2", KEEP = /^\/(art|fonts|voice|icons)\//;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
